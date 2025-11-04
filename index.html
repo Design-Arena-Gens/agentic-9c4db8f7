@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI?Windows Light</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --surface-2: #f2f4f7;
+      --text: #1a1f2b;
+      --muted: #6b7280;
+      --accent: #3b82f6;
+      --accent-2: #22c55e;
+      --shadow: 0 10px 30px rgba(0,0,0,0.08);
+      --ring: 0 0 0 2px rgba(59,130,246,.25);
+      --radius: 12px;
+      --taskbar: rgba(255,255,255,0.8);
+      --glass: rgba(255,255,255,0.65);
+      --border: 1px solid rgba(0,0,0,0.06);
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.4 system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Boot Screen */
+    #boot-screen {
+      position: fixed; inset: 0; z-index: 10000;
+      display: grid; place-items: center;
+      background: radial-gradient(1200px 800px at 50% -10%, #ffffff 0%, #f6f8fb 50%, #eef2f7 100%);
+    }
+    .boot-card {
+      width: min(520px, 90vw);
+      padding: 40px 36px;
+      background: var(--surface);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      border: var(--border);
+      display: grid; gap: 18px; justify-items: center;
+    }
+    .logo {
+      width: 84px; height: 84px; position: relative;
+      display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px;
+      filter: drop-shadow(0 6px 20px rgba(59,130,246,.25));
+    }
+    .logo span { border-radius: 6px; background: var(--accent); }
+    .logo span:nth-child(2) { background: linear-gradient(145deg, var(--accent), #60a5fa); }
+    .logo span:nth-child(3) { background: linear-gradient(145deg, #60a5fa, var(--accent)); }
+    .logo span:nth-child(4) { background: var(--accent); }
+    .product {
+      font-size: 20px; font-weight: 700; letter-spacing: 0.4px;
+    }
+    .subtle { color: var(--muted); font-size: 12px; }
+    .progress {
+      width: 100%; height: 8px; border-radius: 999px; background: var(--surface-2);
+      overflow: hidden; border: var(--border);
+    }
+    .progress > i { display:block; height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), #60a5fa); }
+
+    /* Desktop */
+    #desktop {
+      position: fixed; inset: 0; padding-bottom: 46px;
+      background:
+        radial-gradient(900px 600px at 10% 10%, rgba(59,130,246,.10), transparent 60%),
+        radial-gradient(900px 600px at 90% 20%, rgba(34,197,94,.10), transparent 60%),
+        linear-gradient(180deg, #ffffff 0%, #f5f7fb 100%);
+      display: none;
+    }
+    .wallpaper-overlay { position: absolute; inset: 0; pointer-events: none; }
+    .desktop-icons {
+      position: absolute; inset: 0; padding: 16px; display: grid; grid-template-columns: repeat(auto-fill, 96px);
+      gap: 8px; align-content: start; align-items: start;
+    }
+    .icon {
+      width: 96px; height: 88px; display: grid; place-items: center;
+      grid-template-rows: 48px auto; gap: 8px;
+      color: var(--text); text-align: center; border-radius: 10px; padding: 8px 4px;
+      transition: transform .12s ease, background .2s ease, box-shadow .2s ease;
+      cursor: default;
+    }
+    .icon:hover { background: rgba(255,255,255,0.6); box-shadow: var(--shadow); transform: translateY(-1px); }
+    .icon:active { transform: translateY(0); }
+    .icon svg { width: 38px; height: 38px; filter: drop-shadow(0 1px 4px rgba(0,0,0,.12)); }
+    .icon label { font-size: 12px; color: #334155; word-break: break-word; }
+
+    /* Windows */
+    .window {
+      position: absolute; min-width: 320px; min-height: 200px; background: var(--surface);
+      border-radius: var(--radius); box-shadow: var(--shadow); border: var(--border);
+      overflow: hidden; display: grid; grid-template-rows: 38px 1fr; transform-origin: bottom left;
+    }
+    .titlebar { display:flex; align-items:center; gap:10px; padding: 0 8px 0 10px; background: var(--glass); backdrop-filter: blur(10px); border-bottom: var(--border); }
+    .titlebar .win-icon { width: 16px; height: 16px; display:grid; grid-template: 1fr 1fr / 1fr 1fr; gap:2px; }
+    .titlebar .win-icon i { background: var(--accent); border-radius: 2px; }
+    .titlebar .title { font-size: 13px; color: #0f172a; font-weight: 600; letter-spacing:.2px; }
+    .titlebar .spacer { flex: 1; }
+    .titlebar .actions { display:flex; gap: 4px; }
+    .titlebar button {
+      all: unset; display:grid; place-items:center; width: 28px; height: 28px; border-radius: 6px; color:#0f172a;
+    }
+    .titlebar button:hover { background: #eef2f7; }
+    .titlebar button:active { background: #e5eaf1; }
+
+    .content { background: linear-gradient(180deg, #ffffff, #fbfdff); overflow: auto; }
+    .resize-handle { position: absolute; right: 0; bottom: 0; width: 16px; height: 16px; cursor: nwse-resize; opacity: .5; }
+    .resize-handle::after { content:""; position:absolute; right:4px; bottom:4px; width:10px; height:10px; border-right:2px solid #cbd5e1; border-bottom:2px solid #cbd5e1; border-radius: 2px; }
+
+    /* Taskbar */
+    #taskbar {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+      background: var(--taskbar); border-top: var(--border); backdrop-filter: blur(10px);
+    }
+    .start-btn { width: 34px; height: 34px; border-radius: 10px; display:grid; place-items:center; background: rgba(255,255,255,0.9); border: var(--border); box-shadow: var(--shadow); cursor: default; }
+    .start-btn:hover { outline: var(--ring); }
+    .start-logo { width:18px; height:18px; display:grid; grid-template:1fr 1fr / 1fr 1fr; gap:2px; }
+    .start-logo i { background: var(--accent); border-radius:2px; }
+    #taskbar-apps { display:flex; align-items:center; gap: 6px; overflow-x:auto; flex: 1; }
+    .task-button { min-width: 120px; max-width: 200px; height: 34px; padding: 0 10px; border-radius: 10px; display:flex; align-items:center; gap:8px; background: rgba(255,255,255,0.85); border: var(--border); cursor: default; }
+    .task-button .dot { width:8px; height:8px; border-radius: 999px; background: #a3a3a3; }
+    .task-button.active .dot { background: var(--accent); box-shadow: 0 0 0 3px rgba(59,130,246,.18); }
+    .task-button label { flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color: #0f172a; font-size: 12px; }
+    .clock { width: 80px; text-align: right; color: #0f172a; font-weight: 600; letter-spacing:.2px; }
+
+    /* Start Menu */
+    #start-menu {
+      position: fixed; bottom: 56px; left: 10px; width: 420px; padding: 14px; background: var(--surface); border: var(--border);
+      border-radius: 16px; box-shadow: var(--shadow); display:none;
+    }
+    .start-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .tile { height: 88px; border-radius: 12px; background: var(--surface-2); border: var(--border); display:grid; grid-template-rows: 1fr auto; padding:10px; gap:8px; cursor: default; }
+    .tile:hover { outline: var(--ring); }
+    .tile .tile-icon { width: 30px; height: 30px; }
+    .tile label { font-size: 12px; color:#0f172a; }
+
+    /* Apps */
+    .notepad { display:grid; grid-template-rows: 36px 1fr; }
+    .toolbar { display:flex; gap:6px; align-items:center; padding: 6px 8px; border-bottom: var(--border); background: #f9fbff; }
+    .btn { all: unset; padding: 6px 10px; border-radius: 8px; background: #eef2f7; color:#0f172a; border: var(--border); cursor: default; }
+    .btn:hover { background: #e6ebf2; }
+    .btn:active { background: #dde3eb; }
+    .editor { width:100%; height:100%; padding: 12px; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; color:#0f172a; background:white; border: none; outline: none; resize: none; }
+
+    .explorer { display:grid; grid-template-columns: 220px 1fr; height:100%; }
+    .sidebar { border-right: var(--border); background:#f9fbff; padding:8px; display:grid; gap:6px; }
+    .side-item { padding:8px 10px; border-radius:8px; background:#eef2f7; border: var(--border); cursor: default; }
+    .side-item:hover { background:#e6ebf2; }
+    .files { padding: 10px; display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap:10px; align-content:start; }
+    .file-card { height: 90px; border-radius:12px; border: var(--border); background:#ffffff; display:grid; grid-template-rows: 1fr auto; padding:10px; gap:6px; cursor: default; }
+    .file-card:hover { outline: var(--ring); }
+    .file-icon { width: 28px; height: 28px; }
+    .file-name { font-size: 12px; color:#0f172a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+    .settings { padding: 12px; display:grid; gap: 12px; }
+    .row { display:flex; align-items:center; gap:10px; }
+    .swatch { width: 20px; height: 20px; border-radius:6px; border: var(--border); cursor: default; }
+
+    .about { padding: 16px; display:grid; gap: 10px; }
+    .type-line { font-size: 13px; color:#0f172a; }
+
+    @keyframes pop {
+      from { transform: scale(.96); opacity: .7; } to { transform: scale(1); opacity: 1; }
+    }
+    .pop { animation: pop .14s ease both; }
+  </style>
+</head>
+<body>
+  <div id="boot-screen">
+    <div class="boot-card pop">
+      <div class="logo" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div class="product">AI?Windows Light</div>
+      <div class="subtle">???????? ????????</div>
+      <div class="progress" aria-label="progress">
+        <i id="progress-bar"></i>
+      </div>
+      <div class="subtle" id="boot-hint">??????????? ???????????</div>
+    </div>
+  </div>
+
+  <div id="desktop" role="application" aria-label="AI Windows Light">
+    <div class="wallpaper-overlay" id="wallpaper-overlay"></div>
+    <div class="desktop-icons" id="desktop-icons"></div>
+  </div>
+
+  <div id="taskbar">
+    <div class="start-btn" id="start-btn" title="????">
+      <div class="start-logo"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div id="taskbar-apps"></div>
+    <div class="clock" id="clock"></div>
+  </div>
+
+  <div id="start-menu" aria-label="Start Menu">
+    <div class="start-grid" id="start-grid"></div>
+  </div>
+
+  <script>
+  (function() {
+    'use strict';
+
+    const qs = (sel, el = document) => el.querySelector(sel);
+    const qsa = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+
+    // SETTINGS MODULE
+    const settings = {
+      state: {
+        accent: '#3b82f6',
+        wallpaper: 'light',
+      },
+      init() {
+        try {
+          const saved = JSON.parse(localStorage.getItem('aiw_settings') || '{}');
+          Object.assign(this.state, saved);
+        } catch {}
+        this.apply();
+      },
+      set(partial) {
+        Object.assign(this.state, partial);
+        this.apply();
+        localStorage.setItem('aiw_settings', JSON.stringify(this.state));
+      },
+      apply() {
+        document.documentElement.style.setProperty('--accent', this.state.accent);
+        const overlay = qs('#wallpaper-overlay');
+        overlay.style.background = this.state.wallpaper === 'light'
+          ? 'radial-gradient(800px 600px at 70% 80%, rgba(59,130,246,.08), transparent 60%)'
+          : 'radial-gradient(1100px 700px at 70% 30%, rgba(59,130,246,.14), rgba(34,197,94,.14), transparent 70%)';
+      }
+    };
+
+    // FILE SYSTEM MODULE (in-memory)
+    const fileSystem = {
+      root: {
+        type: 'dir',
+        name: '/',
+        children: {
+          '?????????': { type: 'dir', name: '?????????', children: {
+            '????? ??????????.txt': { type: 'text', name: '????? ??????????.txt', content:
+              'AI?Windows Light\n\n? ???? ?? ??? ????.\n? ???????? ???? ??? ?????? ?? ??????? ?????.\n? ?????????: ?????? ? ????.\n? ?????????????? ? ??????? ?????? ????.' }
+          }},
+          '????????': { type: 'dir', name: '????????', children: {
+            '????????.svg': { type: 'svg', name: '????????.svg', content:
+              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 140">\n  <defs>\n    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">\n      <stop offset="0" stop-color="#3b82f6"/>\n      <stop offset="1" stop-color="#22c55e"/>\n    </linearGradient>\n  </defs>\n  <rect width="240" height="140" rx="16" fill="url(#g)"/>\n  <circle cx="60" cy="50" r="24" fill="rgba(255,255,255,.5)"/>\n  <circle cx="160" cy="90" r="34" fill="rgba(255,255,255,.35)"/>\n</svg>' }
+          }},
+        }
+      },
+      list(pathArr) {
+        let node = this.root;
+        for (const p of pathArr) node = node.children?.[p];
+        if (!node || node.type !== 'dir') return [];
+        return Object.values(node.children);
+      },
+      read(pathArr) {
+        let node = this.root;
+        for (const p of pathArr) node = node.children?.[p];
+        return node;
+      },
+      write(pathArr, node) {
+        let parent = this.root;
+        for (let i=0;i<pathArr.length-1;i++) parent = parent.children?.[pathArr[i]];
+        parent.children[pathArr[pathArr.length-1]] = node;
+      }
+    };
+
+    // WINDOW MANAGER MODULE
+    const windowManager = (() => {
+      let zCounter = 10;
+      const state = new Map(); // id -> {el, taskBtn, minimized, maximized}
+
+      function createChrome(title) {
+        const el = document.createElement('div');
+        el.className = 'window pop';
+        el.innerHTML = `
+          <div class="titlebar" data-drag-handle>
+            <div class="win-icon">${'<i></i>'.repeat(4)}</div>
+            <div class="title"></div>
+            <div class="spacer"></div>
+            <div class="actions">
+              <button data-min title="????????">?</button>
+              <button data-max title="??????????">?</button>
+              <button data-close title="???????">?</button>
+            </div>
+          </div>
+          <div class="content"></div>
+          <div class="resize-handle" data-resize></div>
+        `;
+        qs('.title', el).textContent = title;
+        return el;
+      }
+
+      function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+
+      function makeDraggable(win) {
+        const handle = qs('[data-drag-handle]', win);
+        let startX=0, startY=0, startL=0, startT=0, dragging=false;
+        let rafId = null, lastL=0, lastT=0, needDraw=false;
+
+        const draw = () => {
+          if (needDraw) {
+            win.style.left = lastL + 'px';
+            win.style.top = lastT + 'px';
+            needDraw = false;
+          }
+          rafId = null;
+        };
+
+        const onMove = (e) => {
+          if (!dragging) return;
+          const dx = e.clientX - startX; const dy = e.clientY - startY;
+          const vw = window.innerWidth; const vh = window.innerHeight - 46;
+          lastL = clamp(startL + dx, 0, vw - win.offsetWidth);
+          lastT = clamp(startT + dy, 0, vh - win.offsetHeight);
+          needDraw = true;
+          if (!rafId) rafId = requestAnimationFrame(draw);
+        };
+
+        handle.addEventListener('mousedown', (e) => {
+          focus(win);
+          dragging = true;
+          startX = e.clientX; startY = e.clientY;
+          startL = win.offsetLeft; startT = win.offsetTop;
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', () => {
+            dragging = false;
+            document.removeEventListener('mousemove', onMove);
+          }, { once: true });
+        });
+      }
+
+      function makeResizable(win) {
+        const grip = qs('[data-resize]', win);
+        let startX=0, startY=0, startW=0, startH=0, resizing=false;
+        let rafId = null, targetW=0, targetH=0, needDraw=false;
+
+        const draw = () => {
+          if (needDraw) {
+            win.style.width = targetW + 'px';
+            win.style.height = targetH + 'px';
+            needDraw = false;
+          }
+          rafId = null;
+        };
+
+        const onMove = (e) => {
+          if (!resizing) return;
+          const vw = window.innerWidth; const vh = window.innerHeight - 46;
+          targetW = clamp(startW + (e.clientX - startX), 320, vw - win.offsetLeft);
+          targetH = clamp(startH + (e.clientY - startY), 200, vh - win.offsetTop);
+          needDraw = true;
+          if (!rafId) rafId = requestAnimationFrame(draw);
+        };
+
+        grip.addEventListener('mousedown', (e) => {
+          focus(win);
+          resizing = true;
+          startX = e.clientX; startY = e.clientY;
+          startW = win.offsetWidth; startH = win.offsetHeight;
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', () => {
+            resizing = false;
+            document.removeEventListener('mousemove', onMove);
+          }, { once: true });
+        });
+      }
+
+      function focus(win) {
+        zCounter += 1; win.style.zIndex = zCounter;
+        const id = win.dataset.winId;
+        const meta = state.get(id);
+        qsa('.task-button').forEach(b => b.classList.remove('active'));
+        meta?.taskBtn?.classList.add('active');
+      }
+
+      function animateMinimize(win, toRect) {
+        const from = win.getBoundingClientRect();
+        const start = performance.now();
+        const D = 180;
+        const sx = 1, sy = 1;
+        const dx = toRect.left - from.left;
+        const dy = toRect.top - from.top;
+        const kx = toRect.width / from.width;
+        const ky = toRect.height / from.height;
+        function step(t) {
+          const p = Math.min(1, (t - start)/D);
+          const ease = p<.5? 2*p*p : -1 + (4 - 2*p)*p; // easeInOutQuad
+          const tx = dx * ease;
+          const ty = dy * ease;
+          const sx2 = sx + (kx - sx)*ease;
+          const sy2 = sy + (ky - sy)*ease;
+          win.style.transform = `translate(${tx}px, ${ty}px) scale(${sx2}, ${sy2})`;
+          win.style.opacity = String(1 - 0.3*ease);
+          if (p < 1) requestAnimationFrame(step); else {
+            win.style.display = 'none';
+            win.style.transform = '';
+            win.style.opacity = '';
+          }
+        }
+        requestAnimationFrame(step);
+      }
+
+      function create({ id, title, width=560, height=380, x=60, y=60, mount }) {
+        if (state.has(id)) { restore(id); focus(state.get(id).el); return state.get(id).el; }
+        const win = createChrome(title);
+        win.dataset.winId = id;
+        Object.assign(win.style, { left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px' });
+        qs('#desktop').appendChild(win);
+        makeDraggable(win); makeResizable(win); focus(win);
+
+        const taskBtn = document.createElement('div');
+        taskBtn.className = 'task-button active';
+        taskBtn.innerHTML = `<span class="dot"></span><label>${title}</label>`;
+        qs('#taskbar-apps').appendChild(taskBtn);
+        taskBtn.addEventListener('click', () => {
+          const meta = state.get(id);
+          if (!meta) return;
+          if (meta.minimized) restore(id); else focus(win);
+          win.style.display = 'block';
+        });
+
+        const meta = { el: win, taskBtn, minimized: false, maximized: false };
+        state.set(id, meta);
+
+        // Wire buttons
+        qs('[data-close]', win).addEventListener('click', () => close(id));
+        qs('[data-min]', win).addEventListener('click', () => minimize(id));
+        qs('[data-max]', win).addEventListener('click', () => maximize(id));
+        win.addEventListener('mousedown', () => focus(win));
+
+        // Mount content
+        const content = qs('.content', win);
+        mount && mount(content, win);
+        return win;
+      }
+
+      function minimize(id) {
+        const meta = state.get(id); if (!meta || meta.minimized) return;
+        const btnRect = meta.taskBtn.getBoundingClientRect();
+        animateMinimize(meta.el, btnRect);
+        meta.minimized = true;
+        meta.taskBtn.classList.remove('active');
+      }
+      function restore(id) {
+        const meta = state.get(id); if (!meta) return;
+        meta.el.style.display = 'block';
+        meta.minimized = false;
+        meta.taskBtn.classList.add('active');
+        focus(meta.el);
+      }
+      function maximize(id) {
+        const meta = state.get(id); if (!meta) return;
+        const el = meta.el;
+        if (!meta.maximized) {
+          meta.prevRect = { left: el.offsetLeft, top: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight };
+          Object.assign(el.style, { left: '0px', top: '0px', width: window.innerWidth + 'px', height: (window.innerHeight-46) + 'px' });
+        } else {
+          const r = meta.prevRect; if (r) Object.assign(el.style, { left: r.left+'px', top: r.top+'px', width: r.width+'px', height: r.height+'px' });
+        }
+        meta.maximized = !meta.maximized;
+      }
+      function close(id) {
+        const meta = state.get(id); if (!meta) return;
+        meta.el.remove(); meta.taskBtn.remove(); state.delete(id);
+      }
+
+      return { create, minimize, restore, maximize, close };
+    })();
+
+    // APP MANAGER MODULE
+    const appManager = (() => {
+      const apps = new Map();
+
+      function iconSVG(kind) {
+        const colors = {
+          note: '#3b82f6', folder: '#22c55e', gear: '#0ea5e9', info: '#a855f7', file: '#64748b', image: '#f59e0b'
+        };
+        const color = colors[kind] || '#3b82f6';
+        if (kind === 'note') return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="18" height="18" rx="4" fill="${color}"/><path d="M7 9h10M7 13h7" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>`;
+        if (kind === 'folder') return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v7a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3V7z" fill="${color}"/></svg>`;
+        if (kind === 'gear') return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="4" stroke="${color}" stroke-width="2"/><path d="M12 3v2m0 14v2M3 12h2m14 0h2M5 5l1.5 1.5M17.5 17.5 19 19M5 19l1.5-1.5M17.5 6.5 19 5" stroke="${color}" stroke-width="2" stroke-linecap="round"/></svg>`;
+        if (kind === 'info') return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="10" fill="${color}"/><path d="M12 8.5v.5M12 11v5" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>`;
+        if (kind === 'image') return `<svg viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"3\" y=\"5\" width=\"18\" height=\"14\" rx=\"3\" fill=\"${color}\"/><path d=\"M7 15l3-3 3 3 2-2 4 4H7z\" fill=\"#fff\"/><circle cx=\"9\" cy=\"9\" r=\"1.5\" fill=\"#fff\"/></svg>`;
+        return `<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="4" width="14" height="16" rx="2" fill="${color}"/><path d="M8 9h8M8 12h8M8 15h5" stroke="white" stroke-width="2" stroke-linecap="round"/></svg>`;
+      }
+
+      function register(id, def) { apps.set(id, def); }
+      function open(id, opts={}) {
+        const app = apps.get(id); if (!app) return;
+        return app.open(opts);
+      }
+
+      // Apps
+      register('notepad', {
+        name: '???????', icon: 'note',
+        open() {
+          return windowManager.create({ id: 'notepad', title: '???????', width: 640, height: 420, x: 70, y: 70, mount(content) {
+            content.innerHTML = `
+              <div class="notepad">
+                <div class="toolbar">
+                  <button class="btn" data-new>?????</button>
+                  <button class="btn" data-open>??????? ?????</button>
+                  <button class="btn" data-save>?????????</button>
+                </div>
+                <textarea class="editor" spellcheck="false"></textarea>
+              </div>`;
+            const editor = qs('.editor', content);
+            editor.value = '/* ????? ?????????? ? ??????? */\n';
+
+            qs('[data-new]', content).addEventListener('click', () => { editor.value = ''; editor.focus(); });
+            qs('[data-open]', content).addEventListener('click', () => {
+              // Open sample text
+              const node = fileSystem.read(['?????????','????? ??????????.txt']);
+              if (node?.type === 'text') editor.value = node.content;
+              editor.focus();
+            });
+            qs('[data-save]', content).addEventListener('click', () => {
+              fileSystem.write(['?????????','???????.txt'], { type: 'text', name: '???????.txt', content: editor.value });
+              toast('?????????: ?????????/???????.txt');
+            });
+          }});
+        }
+      });
+
+      register('explorer', {
+        name: '?????', icon: 'folder',
+        open() {
+          return windowManager.create({ id: 'explorer', title: '?????????', width: 760, height: 460, x: 120, y: 100, mount(content) {
+            content.innerHTML = `
+              <div class="explorer">
+                <div class="sidebar">
+                  <div class="side-item" data-path="?????????">?????????</div>
+                  <div class="side-item" data-path="????????">????????</div>
+                </div>
+                <div class="files" id="files-grid"></div>
+              </div>`;
+            const grid = qs('#files-grid', content);
+            function renderFolder(name) {
+              grid.innerHTML = '';
+              const list = fileSystem.list([name]);
+              list.forEach(n => {
+                const card = document.createElement('div');
+                card.className = 'file-card';
+                const kind = n.type === 'dir' ? 'folder' : (n.type === 'svg' ? 'image' : (n.type === 'text' ? 'file' : 'file'));
+                card.innerHTML = `<div class="file-icon">${iconSVG(kind)}</div><div class="file-name">${n.name}</div>`;
+                card.addEventListener('dblclick', () => {
+                  if (n.type === 'text') appManager.open('notepad');
+                  if (n.type === 'svg') appManager.open('about');
+                });
+                grid.appendChild(card);
+              });
+            }
+            renderFolder('?????????');
+            qsa('.side-item', content).forEach(b => b.addEventListener('click', () => renderFolder(b.dataset.path)));
+          }});
+        }
+      });
+
+      register('settings', {
+        name: '?????????', icon: 'gear',
+        open() {
+          return windowManager.create({ id: 'settings', title: '?????????', width: 520, height: 360, x: 220, y: 130, mount(content) {
+            content.innerHTML = `
+              <div class="settings">
+                <div class="row"><strong>??????</strong></div>
+                <div class="row" id="accent-row"></div>
+                <div class="row"><strong>????</strong></div>
+                <div class="row">
+                  <label class="btn"><input type="radio" name="wp" value="light" checked> ???????</label>
+                  <label class="btn"><input type="radio" name="wp" value="vivid"> ?????</label>
+                </div>
+              </div>`;
+            const accents = ['#3b82f6','#22c55e','#f59e0b','#ef4444','#a855f7','#0ea5e9'];
+            const row = qs('#accent-row', content);
+            accents.forEach(c => {
+              const sw = document.createElement('div'); sw.className = 'swatch'; sw.style.background = c;
+              sw.addEventListener('click', () => settings.set({ accent: c }));
+              row.appendChild(sw);
+            });
+            qsa('input[name="wp"]', content).forEach(r => {
+              r.checked = settings.state.wallpaper === r.value;
+              r.addEventListener('change', () => settings.set({ wallpaper: r.value }));
+            });
+          }});
+        }
+      });
+
+      register('about', {
+        name: '? ???????', icon: 'info',
+        open() {
+          return windowManager.create({ id: 'about', title: '? ???????', width: 520, height: 320, x: 320, y: 160, mount(content) {
+            content.innerHTML = `<div class="about"><div id="type"></div></div>`;
+            const el = qs('#type', content);
+            const lines = [
+              'AI?Windows Light',
+              '? ????-???????? ?? (HTML/CSS/JS)',
+              '? ????: ??????????????, ??????, ????????????',
+              '? ??????? UI, rAF-????????',
+            ];
+            typeLines(el, lines, 22);
+          }});
+        }
+      });
+
+      return { register, open, iconSVG };
+    })();
+
+    // Desktop, Start, Taskbar
+    function renderDesktop() {
+      const icons = [
+        { id: 'explorer', name: '?????', icon: 'folder' },
+        { id: 'notepad', name: '???????', icon: 'note' },
+        { id: 'settings', name: '?????????', icon: 'gear' },
+        { id: 'about', name: '? ???????', icon: 'info' },
+      ];
+      const root = qs('#desktop-icons'); root.innerHTML = '';
+      icons.forEach(app => {
+        const el = document.createElement('div'); el.className = 'icon';
+        el.innerHTML = `${appManager.iconSVG(app.icon)}<label>${app.name}</label>`;
+        el.addEventListener('dblclick', () => appManager.open(app.id));
+        root.appendChild(el);
+      });
+
+      const grid = qs('#start-grid'); grid.innerHTML='';
+      icons.forEach(app => {
+        const tile = document.createElement('div'); tile.className='tile';
+        tile.innerHTML = `<div class="tile-icon">${appManager.iconSVG(app.icon)}</div><label>${app.name}</label>`;
+        tile.addEventListener('click', () => { hideStart(); appManager.open(app.id); });
+        grid.appendChild(tile);
+      });
+    }
+
+    function updateClock() {
+      const d = new Date();
+      const t = d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+      qs('#clock').textContent = t;
+    }
+
+    function showStart() { qs('#start-menu').style.display = 'block'; }
+    function hideStart() { qs('#start-menu').style.display = 'none'; }
+
+    // Tiny helpers
+    function toast(text) {
+      const t = document.createElement('div');
+      Object.assign(t.style, {
+        position:'fixed', bottom:'60px', right:'14px', background:'var(--surface)', padding:'10px 12px', borderRadius:'10px', border:'1px solid rgba(0,0,0,.08)', boxShadow:'var(--shadow)', color:'#0f172a', zIndex: 9999
+      });
+      t.textContent = text; document.body.appendChild(t);
+      setTimeout(() => t.remove(), 1800);
+    }
+
+    function typeLines(el, lines, speed=24) {
+      let i=0, j=0; el.innerHTML='';
+      function next() {
+        if (i>=lines.length) return;
+        const line = document.createElement('div'); line.className='type-line'; el.appendChild(line);
+        j=0; (function step(){
+          line.textContent = lines[i].slice(0, j++);
+          if (j <= lines[i].length) requestAnimationFrame(step); else { i++; setTimeout(next, 140); }
+        })();
+      }
+      next();
+    }
+
+    // Boot animation (rAF progress 2.3s)
+    function boot() {
+      const bar = qs('#progress-bar');
+      const hints = ['??????????? ???????????','????????????? ???????????','???????? ???????? ??????'];
+      let hintIdx = 0; const hintEl = qs('#boot-hint');
+      const start = performance.now();
+      const D = 2300;
+      function step(t) {
+        const p = clamp01((t - start)/D);
+        bar.style.width = (5 + 95*p) + '%';
+        const h = Math.min(hints.length-1, Math.floor(p*2.9));
+        if (h !== hintIdx) { hintIdx = h; hintEl.textContent = hints[hintIdx]; }
+        if (p < 1) requestAnimationFrame(step); else {
+          // Finish
+          qs('#boot-screen').style.display = 'none';
+          qs('#desktop').style.display = 'block';
+          renderDesktop();
+          appManager.open('explorer');
+        }
+      }
+      const clamp01 = (x) => Math.max(0, Math.min(1, x));
+      requestAnimationFrame(step);
+    }
+
+    // GLOBAL INIT
+    function init() {
+      settings.init();
+      updateClock(); setInterval(updateClock, 1000 * 30);
+      qs('#start-btn').addEventListener('click', () => {
+        const menu = qs('#start-menu');
+        menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+      });
+      document.addEventListener('click', (e) => {
+        const menu = qs('#start-menu');
+        if (!qs('#start-menu').contains(e.target) && !qs('#start-btn').contains(e.target)) hideStart();
+      });
+      boot();
+    }
+
+    // Start
+    window.addEventListener('DOMContentLoaded', init);
+  })();
+  </script>
+</body>
+</html>
